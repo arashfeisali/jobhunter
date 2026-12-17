@@ -1,0 +1,41 @@
+# Runs next to the existing stack. Joins the existing Docker network so the existing Caddy (and n8n, if you keep
+# using it) can reach the worker by name. No n8n here, no public ports, and its own Postgres (never the Supabase one).
+services:
+  jobhunter-db:
+    image: postgres:16-alpine
+    container_name: jobhunter-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: jobhunter
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: jobhunter
+      TZ: ${TZ:-Europe/Rome}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jobhunter"]
+      interval: 5s
+      retries: 20
+
+  jobhunter:
+    build: ./worker
+    container_name: jobhunter
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://jobhunter:${DB_PASSWORD}@jobhunter-db:5432/jobhunter
+      TZ: ${TZ:-Europe/Rome}
+    depends_on:
+      jobhunter-db: {condition: service_healthy}
+    volumes: ["./profile:/app/profile:ro"]
+    networks: [internal, shared]
+    ports: ["127.0.0.1:8080:8000"]     # local only; reach it through Caddy or an SSH tunnel
+
+volumes:
+  pgdata:
+
+networks:
+  internal:
+  shared:
+    external: true
+    name: supabase_default

@@ -1,0 +1,111 @@
+{
+ "name": "Jobhunter - search (only if the built-in schedule is off)",
+ "nodes": [
+  {
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "minutes",
+       "minutesInterval": 30
+      }
+     ]
+    }
+   },
+   "id": "a1",
+   "name": "Every 30 minutes",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    0,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "assignments": {
+     "assignments": [
+      {
+       "id": "c1",
+       "name": "workerUrl",
+       "value": "http://jobhunter:8000",
+       "type": "string"
+      },
+      {
+       "id": "c2",
+       "name": "workerToken",
+       "value": "PASTE_WORKER_TOKEN_FROM_ENV",
+       "type": "string"
+      }
+     ]
+    },
+    "options": {}
+   },
+   "id": "a0",
+   "name": "Config",
+   "type": "n8n-nodes-base.set",
+   "typeVersion": 3.4,
+   "position": [
+    200,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "={{ $('Config').first().json.workerUrl }}/api/run/cycle",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "X-Token",
+       "value": "={{ $('Config').first().json.workerToken }}"
+      }
+     ]
+    },
+    "options": {
+     "timeout": 1800000
+    }
+   },
+   "id": "a2",
+   "name": "Search and QC",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    400,
+    0
+   ],
+   "retryOnFail": true,
+   "maxTries": 2,
+   "waitBetweenTries": 10000
+  }
+ ],
+ "connections": {
+  "Every 30 minutes": {
+   "main": [
+    [
+     {
+      "node": "Config",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Config": {
+   "main": [
+    [
+     {
+      "node": "Search and QC",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1"
+ },
+ "active": false
+}
